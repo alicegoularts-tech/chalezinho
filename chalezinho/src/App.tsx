@@ -71,6 +71,30 @@ const isCodeAvailable = (partners, code, excludeId=null) => {
 // Sugere um código baseado no nome
 const suggestCode = (name) => normalizeCode((name||"").split(" ")[0]).slice(0,8);
 
+// ─── WHATSAPP HELPERS ─────────────────────────────────────────────────────────
+// Extrai só os dígitos. Se começar com 0, remove. Se tiver 10-11 dígitos, adiciona código do Brasil (55).
+const sanitizePhone = (raw) => {
+  const digits = (raw||"").replace(/\D/g,"");
+  if (!digits) return "";
+  const clean = digits.startsWith("0") ? digits.slice(1) : digits;
+  if (clean.length >= 12) return clean;             // já tem código do país
+  if (clean.length === 10 || clean.length === 11) return "55" + clean; // fixo BR ou celular BR
+  return clean; // devolve como está (curto/inválido — o WA vai avisar)
+};
+const isValidPhone = (raw) => sanitizePhone(raw).length >= 12;
+const waLink = (raw, msg="") => {
+  const p = sanitizePhone(raw);
+  if (!p) return "";
+  return `https://wa.me/${p}${msg?`?text=${encodeURIComponent(msg)}`:""}`;
+};
+// Formata para exibição: (XX) XXXXX-XXXX ou (XX) XXXX-XXXX
+const formatPhone = (raw) => {
+  const d = (raw||"").replace(/\D/g,"");
+  if (d.length === 11) return `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;
+  if (d.length === 10) return `(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`;
+  return raw||"";
+};
+
 const HDR = {"apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY,"Content-Type":"application/json","Prefer":"return=representation"};
 const sb = {
   get: async(t,q="")=>{ const r=await fetch(`${SB_URL}/${t}?${q}`,{headers:HDR}); return r.json(); },
@@ -81,7 +105,7 @@ const sb = {
 
 const toPartner = r => ({id:r.id,name:r.name,type:r.type,email:r.email,pw:r.pw,code:r.code,status:r.status||"approved",cpf:r.cpf,birthDate:r.birth_date,address:r.address,phone:r.phone,customType:r.custom_type,rejectionReason:r.rejection_reason});
 const toCheckin = r => ({id:r.id,partnerId:r.partner_id,tourist:r.tourist,date:r.date,status:r.status,guestsPresent:r.guests_present||1});
-const toBooking = r => ({id:r.id,partnerId:r.partner_id,tourist:r.tourist,email:r.email,date:r.date,time:r.time||"",guests:r.guests,status:r.status});
+const toBooking = r => ({id:r.id,partnerId:r.partner_id,tourist:r.tourist,email:r.email,phone:r.phone||"",date:r.date,time:r.time||"",guests:r.guests,status:r.status});
 const toComm = r => ({id:r.id,partnerId:r.partner_id,checkinId:r.checkin_id,guestsPresent:r.guests_present,levelName:r.level_name,rate:r.rate,totalAmount:r.total_amount,date:r.date,paid:r.paid});
 const toBlock = r => ({id:r.id,date:r.date,time:r.time||null,createdAt:r.created_at});
 
@@ -544,6 +568,7 @@ function Dashboard({partner,allCheckins,bookings,partners,setPartners,setCurrent
   const [tab,setTab]=useState("home");
   const myCheckins=allCheckins.filter(c=>c.partnerId===partner.id&&c.status==="confirmed");
   const myBookings=bookings.filter(b=>b.partnerId===partner.id&&b.status==="pending");
+  const myNoShows=bookings.filter(b=>b.partnerId===partner.id&&b.status==="no_show");
   const points=calcPts(myCheckins);
   const total=myCheckins.length;
   const level=getLevel(points);
@@ -682,22 +707,38 @@ function Dashboard({partner,allCheckins,bookings,partners,setPartners,setCurrent
         {tab==="hist"&&(
           <Card>
             <div style={{fontWeight:700,fontSize:15,marginBottom:12}}>📋 Histórico de Indicações</div>
-            {myCheckins.length===0&&myBookings.length===0
+            {myCheckins.length===0&&myBookings.length===0&&myNoShows.length===0
               ?<div style={{color:C.muted,textAlign:"center",padding:32}}>Nenhuma indicação ainda.</div>
-              :[...myCheckins.map(c=>({...c,kind:"ci"})),...myBookings.map(b=>({...b,kind:"bk"}))]
+              :[
+                  ...myCheckins.map(c=>({...c,kind:"ci"})),
+                  ...myBookings.map(b=>({...b,kind:"bk"})),
+                  ...myNoShows.map(b=>({...b,kind:"ns"})),
+                ]
                   .sort((a,b)=>a.date<b.date?1:-1)
-                  .map(item=>(
-                    <div key={item.id} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 12px",background:C.surf2,borderRadius:10,marginBottom:7,border:"1px solid "+C.border}}>
-                      <div style={{fontSize:20}}>{item.kind==="ci"?"✅":"⏳"}</div>
-                      <div style={{flex:1}}>
-                        <div style={{fontWeight:600,fontSize:14}}>{item.tourist}</div>
-                        <div style={{fontSize:12,color:C.muted}}>{item.date}{item.kind==="ci"?" · "+item.guestsPresent+" pessoa(s)":""}</div>
+                  .map(item=>{
+                    const icon = item.kind==="ci" ? "✅" : item.kind==="ns" ? "❌" : "⏳";
+                    const labelColor = item.kind==="ci" ? C.green : item.kind==="ns" ? C.red : C.soft;
+                    const label = item.kind==="ci"
+                      ? "+"+item.guestsPresent+" pts"
+                      : item.kind==="ns"
+                        ? "Não compareceu"
+                        : "Pendente";
+                    const detail = item.kind==="ci"
+                      ? item.date+" · "+item.guestsPresent+" pessoa(s)"
+                      : item.date+(item.time?" às "+item.time:"");
+                    return (
+                      <div key={item.id} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 12px",background:C.surf2,borderRadius:10,marginBottom:7,border:"1px solid "+C.border,opacity:item.kind==="ns"?.75:1}}>
+                        <div style={{fontSize:20}}>{icon}</div>
+                        <div style={{flex:1,minWidth:0}}>
+                          <div style={{fontWeight:600,fontSize:14}}>{item.tourist}</div>
+                          <div style={{fontSize:12,color:C.muted}}>{detail}</div>
+                        </div>
+                        <div style={{fontSize:12,fontWeight:700,color:labelColor,whiteSpace:"nowrap"}}>
+                          {label}
+                        </div>
                       </div>
-                      <div style={{fontSize:12,fontWeight:700,color:item.kind==="ci"?C.green:C.soft}}>
-                        {item.kind==="ci"?"+"+item.guestsPresent+" pts":"Pendente"}
-                      </div>
-                    </div>
-                  ))
+                    );
+                  })
             }
           </Card>
         )}
@@ -721,7 +762,7 @@ function TouristView({partners,bookings,setBookings,go,toast}){
   const [step,setStep]=useState("code");
   const [code,setCode]=useState("");
   const [partner,setPartner]=useState(null);
-  const [f,setF]=useState({name:"",email:"",date:"",time:"",guests:2});
+  const [f,setF]=useState({name:"",email:"",phone:"",date:"",time:"",guests:2});
   const [loading,setLoading]=useState(false);
   const [blocks,setBlocks]=useState([]);
 
@@ -743,11 +784,13 @@ function TouristView({partners,bookings,setBookings,go,toast}){
   };
 
   const book=async()=>{
-    if(!f.name||!f.date||!f.time) return toast("Preencha todos os campos","err");
+    if(!f.name||!f.date||!f.time) return toast("Preencha nome, data e horário","err");
+    if(!f.phone) return toast("Informe seu WhatsApp para receber confirmação","err");
+    if(!isValidPhone(f.phone)) return toast("WhatsApp inválido. Ex: (54) 99999-9999","err");
     if(dayBlocked) return toast("Data indisponível para reservas","err");
     if(blockedTimes.has(f.time)) return toast("Este horário não está disponível","err");
     setLoading(true);
-    const nb={id:uid(),partner_id:partner.id,tourist:f.name,email:f.email,date:f.date,time:f.time,guests:f.guests,status:"pending"};
+    const nb={id:uid(),partner_id:partner.id,tourist:f.name,email:f.email,phone:f.phone,date:f.date,time:f.time,guests:f.guests,status:"pending"};
     await sb.post("bookings",nb);
     setBookings(prev=>[...prev,toBooking(nb)]);
     // Email restaurante
@@ -755,6 +798,7 @@ function TouristView({partners,bookings,setBookings,go,toast}){
     const body=`<p>Uma nova reserva foi recebida pelo Programa de Parceiros:</p>`
       +infoBlock(
         infoRow("Cliente",f.name)
+        +infoRow("WhatsApp",formatPhone(f.phone))
         +infoRow("Data",f.date)
         +infoRow("Horário",f.time)
         +infoRow("Pessoas",String(f.guests))
@@ -777,9 +821,9 @@ function TouristView({partners,bookings,setBookings,go,toast}){
         <h2 style={{color:C.green,margin:"0 0 8px"}}>Reserva Enviada!</h2>
         <p style={{color:C.muted,lineHeight:1.7,marginBottom:18}}>Ao chegar no Chalezinho, informe que foi indicado por <strong style={{color:C.primary}}>{partner?.name}</strong> e aproveite seu desconto!</p>
         <div style={{background:C.surf2,borderRadius:12,padding:14,marginBottom:18,fontSize:14,lineHeight:2,textAlign:"left",border:"1px solid "+C.border}}>
-          <div>👤 {f.name}</div><div>📅 {f.date}{f.time?` às ${f.time}`:""}</div><div>👥 {f.guests} pessoa(s)</div><div>🤝 via {partner?.name}</div>
+          <div>👤 {f.name}</div><div>📱 {formatPhone(f.phone)}</div><div>📅 {f.date}{f.time?` às ${f.time}`:""}</div><div>👥 {f.guests} pessoa(s)</div><div>🤝 via {partner?.name}</div>
         </div>
-        <Btn onClick={()=>{setStep("code");setCode("");setPartner(null);setF({name:"",email:"",date:"",time:"",guests:2});}} style={{width:"100%",marginBottom:8}}>Nova Reserva</Btn>
+        <Btn onClick={()=>{setStep("code");setCode("");setPartner(null);setF({name:"",email:"",phone:"",date:"",time:"",guests:2});}} style={{width:"100%",marginBottom:8}}>Nova Reserva</Btn>
         <Btn onClick={()=>go("landing")} variant="ghost" style={{width:"100%"}}>Voltar</Btn>
       </Card>
     </div>
@@ -821,6 +865,14 @@ function TouristView({partners,bookings,setBookings,go,toast}){
                 <div><div style={{fontSize:11,color:C.muted}}>Indicado por</div><div style={{color:C.primary,fontWeight:700}}>{partner.name}</div></div>
               </div>
               <Input label="Seu Nome *" value={f.name} onChange={e=>setF({...f,name:e.target.value})} placeholder="Nome completo"/>
+              <Input
+                label="WhatsApp *"
+                type="tel"
+                inputMode="tel"
+                required
+                value={f.phone}
+                onChange={e=>setF({...f,phone:e.target.value})}
+                placeholder="(54) 99999-9999"/>
               <Input label="Email (opcional)" type="email" value={f.email} onChange={e=>setF({...f,email:e.target.value})} placeholder="seu@email.com"/>
               <Input label="Data da Visita *" type="date" value={f.date} onChange={e=>setF({...f,date:e.target.value,time:""})}/>
               {f.date&&dayBlocked&&(
@@ -1001,6 +1053,30 @@ function AdminView({partners,setPartners,checkins,setCheckins,bookings,setBookin
     toast("✅ Check-in de "+b.tourist+" confirmado!");
   };
 
+  const noShow=async(b)=>{
+    if(!window.confirm(`Marcar reserva de ${b.tourist} como NÃO COMPARECEU?\n\nA reserva será removida da lista de pendentes e o parceiro será notificado. Esta ação não gera pontos nem comissão.`)) return;
+    const res = await sb.patch("bookings","id=eq."+b.id,{status:"no_show"});
+    if(!Array.isArray(res)){
+      console.error("no_show patch failed:",res);
+      return toast("Erro ao atualizar: "+(res?.message||"verifique a conexão"),"err");
+    }
+    setBookings(prev=>prev.map(x=>x.id===b.id?{...x,status:"no_show"}:x));
+    // Email parceiro (opcional — para o parceiro saber que essa reserva não foi computada)
+    const p=partners.find(x=>x.id===b.partnerId);
+    if(p?.email){
+      const nsBody=`<p>Informamos que o cliente <b>${b.tourist}</b> não compareceu à reserva feita através da sua indicação.</p>`
+        +infoBlock(
+          infoRow("Cliente",b.tourist)
+          +infoRow("Data da reserva",b.date+(b.time?` às ${b.time}`:""))
+          +infoRow("Pessoas",String(b.guests))
+        )
+        +`<p style="color:#8B4444;font-size:13px;margin:0;">Esta reserva não gerou pontos nem comissão. Continue firme com suas indicações! 🚀</p>`;
+      await sendEmail(p.email,"Cliente não compareceu – "+b.tourist,
+        emailTemplate("Cliente não compareceu",nsBody,APP_URL,"Ver meu painel"));
+    }
+    toast("Reserva de "+b.tourist+" marcada como não compareceu.");
+  };
+
   const manual=async()=>{
     if(!mPartner||!mName) return toast("Preencha todos os campos","err");
     setLoading(true);
@@ -1123,7 +1199,7 @@ function AdminView({partners,setPartners,checkins,setCheckins,bookings,setBookin
                   :<div style={{display:"flex",flexDirection:"column",gap:10}}>
                     {filteredPending.map(b=>{
                       const p=partners.find(x=>x.id===b.partnerId);
-                      return <PendingCard key={b.id} b={b} p={p} onConfirm={confirm}/>;
+                      return <PendingCard key={b.id} b={b} p={p} onConfirm={confirm} onNoShow={noShow}/>;
                     })}
                   </div>}
               </div>
@@ -1266,21 +1342,56 @@ function AdminView({partners,setPartners,checkins,setCheckins,bookings,setBookin
 }
 
 // ─── PENDING CARD (reserva com campo de pessoas) ──────────────────────────────
-function PendingCard({b,p,onConfirm}){
+function PendingCard({b,p,onConfirm,onNoShow}){
   const [g,setG]=useState(b.guests||1);
+  const wa = b.phone ? waLink(b.phone, `Olá ${b.tourist}, aqui é do Chalezinho Gramado! 🏡 Estamos entrando em contato sobre sua reserva.`) : "";
   return (
     <Card>
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:10}}>
-        <div style={{flex:1}}>
-          <div style={{fontWeight:700,fontSize:16}}>👤 {b.tourist}</div>
-          <div style={{fontSize:13,color:C.muted,marginTop:2}}>📅 {b.date}{b.time?` às ${b.time}`:""} · Reserva: {b.guests} pessoa(s)</div>
-          <div style={{fontSize:13,color:C.primary,marginTop:2}}>🤝 via {p?.name||"?"}</div>
-          <div style={{marginTop:10}}>
-            <div style={{color:C.muted,fontSize:11,fontWeight:700,marginBottom:4,textTransform:"uppercase",letterSpacing:0.7}}>Pessoas que compareceram</div>
-            <input type="number" min="1" value={g} onChange={e=>setG(parseInt(e.target.value)||1)} style={{width:80,background:C.surf2,border:"1.5px solid "+C.border,borderRadius:8,padding:"8px 10px",color:C.text,fontSize:16,fontWeight:700,outline:"none",textAlign:"center",fontFamily:"inherit"}}/>
+      <div style={{display:"flex",flexDirection:"column",gap:12}}>
+        {/* Cabeçalho */}
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:10}}>
+          <div style={{flex:1,minWidth:0}}>
+            <div style={{fontWeight:700,fontSize:16}}>👤 {b.tourist}</div>
+            <div style={{fontSize:13,color:C.muted,marginTop:2}}>📅 {b.date}{b.time?` às ${b.time}`:""} · Reserva: {b.guests} pessoa(s)</div>
+            <div style={{fontSize:13,color:C.primary,marginTop:2}}>🤝 via {p?.name||"?"}</div>
+            {b.phone&&<div style={{fontSize:13,color:C.muted,marginTop:2}}>📱 {formatPhone(b.phone)}</div>}
           </div>
+          {b.phone && wa && (
+            <a
+              href={wa}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                display:"inline-flex",
+                alignItems:"center",
+                gap:6,
+                background:"#25D366",
+                color:"#fff",
+                fontWeight:700,
+                fontSize:12,
+                padding:"8px 12px",
+                borderRadius:10,
+                textDecoration:"none",
+                boxShadow:"0 3px 10px rgba(37,211,102,0.35)",
+                fontFamily:"inherit",
+                whiteSpace:"nowrap",
+              }}>
+              <span style={{fontSize:14,lineHeight:1}}>💬</span> WhatsApp
+            </a>
+          )}
         </div>
-        <Btn onClick={()=>onConfirm(b,g)} variant="success" style={{padding:"10px 14px",fontSize:13,marginTop:20}}>✅ Check-in</Btn>
+
+        {/* Controle de pessoas presentes */}
+        <div>
+          <div style={{color:C.muted,fontSize:11,fontWeight:700,marginBottom:4,textTransform:"uppercase",letterSpacing:0.7}}>Pessoas que compareceram</div>
+          <input type="number" min="1" value={g} onChange={e=>setG(parseInt(e.target.value)||1)} style={{width:80,background:C.surf2,border:"1.5px solid "+C.border,borderRadius:8,padding:"8px 10px",color:C.text,fontSize:16,fontWeight:700,outline:"none",textAlign:"center",fontFamily:"inherit"}}/>
+        </div>
+
+        {/* Botões de ação */}
+        <div style={{display:"flex",gap:8,paddingTop:6,borderTop:"1px solid "+C.border}}>
+          <Btn onClick={()=>onNoShow(b)} variant="danger" style={{flex:1,padding:"10px",fontSize:13}}>❌ Não compareceu</Btn>
+          <Btn onClick={()=>onConfirm(b,g)} variant="success" style={{flex:1,padding:"10px",fontSize:13}}>✅ Check-in</Btn>
+        </div>
       </div>
     </Card>
   );
