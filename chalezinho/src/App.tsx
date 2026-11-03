@@ -17,7 +17,7 @@ const NATAL_IMG = {
   papaiNoel:  [
     `${CDN}/natal-papai-noel.jpeg`,
     `${CDN}/natal-papai-noel1.jpeg`,
-    `${CDN}/natal-papai-noel2.jepg`,
+    `${CDN}/natal-papai-noel2.jpeg`,
   ],
   espacoKids: [
     `${CDN}/natal-espaco-kids.jpeg`,
