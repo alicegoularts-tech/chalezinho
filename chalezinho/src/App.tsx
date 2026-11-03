@@ -9,11 +9,21 @@ const ADMIN_PW_KEY = "cz_admin_pw";
 const PHOTOS = [1,2,3,4,5].map(n=>`https://cdn.jsdelivr.net/gh/alicegoularts-tech/chalezinho_fotos@main/${String(n).padStart(2,'0')}.jpg`);
 
 // Imagens da experiência natalina (upload no repo chalezinho_fotos com estes nomes de arquivo).
+// Para os carrosséis dos cards do bloco 3, basta acrescentar mais URLs nos arrays.
+const CDN = "https://cdn.jsdelivr.net/gh/alicegoularts-tech/chalezinho_fotos@main";
 const NATAL_IMG = {
-  fachada:    "https://cdn.jsdelivr.net/gh/alicegoularts-tech/chalezinho_fotos@main/natal-fachada.jpg",
-  fondue:     "https://cdn.jsdelivr.net/gh/alicegoularts-tech/chalezinho_fotos@main/natal-fondue.jpg",
-  papaiNoel:  "https://cdn.jsdelivr.net/gh/alicegoularts-tech/chalezinho_fotos@main/natal-papai-noel.jpg",
-  espacoKids: "https://cdn.jsdelivr.net/gh/alicegoularts-tech/chalezinho_fotos@main/natal-espaco-kids.jpg",
+  fachada:    `${CDN}/natal-fachada.jpg`,
+  fondue:     `${CDN}/natal-fondue.jpg`,
+  papaiNoel:  [
+    `${CDN}/natal-papai-noel.jpg`,
+    `${CDN}/natal-papai-noel1.jpg`,
+    `${CDN}/natal-papai-noel2.jpg`,
+  ],
+  espacoKids: [
+    `${CDN}/natal-espaco-kids.jpg`,
+    `${CDN}/natal-espaco-kids1.jpg`,
+    `${CDN}/natal-espaco-kids2.jpg`,
+  ],
 };
 
 // ─── BRAND ────────────────────────────────────────────────────────────────────
@@ -226,6 +236,39 @@ function Carousel() {
       <div style={{position:"absolute",bottom:10,left:0,right:0,display:"flex",justifyContent:"center",gap:6}}>
         {PHOTOS.map((_,i)=><div key={i} onClick={()=>setIdx(i)} style={{width:i===idx?18:6,height:6,borderRadius:3,background:i===idx?"#fff":"rgba(255,255,255,.5)",transition:"all .3s",cursor:"pointer"}}/>)}
       </div>
+    </div>
+  );
+}
+
+// Mini-carrossel usado nos cards do bloco 3 (Papai Noel / Espaço Kids).
+// Faz fade entre as imagens e mostra bullets discretos se houver mais de uma.
+function MiniCarousel({images, alt, interval=3800, fallbackBg}) {
+  const [idx,setIdx]=useState(0);
+  const imgs = Array.isArray(images) ? images : [images];
+  useEffect(()=>{
+    if(imgs.length<=1) return;
+    const t=setInterval(()=>setIdx(i=>(i+1)%imgs.length), interval);
+    return()=>clearInterval(t);
+  },[imgs.length,interval]);
+  return (
+    <div style={{position:"relative",width:"100%",aspectRatio:"1/1",overflow:"hidden",background:fallbackBg||"#eee"}}>
+      {imgs.map((src,i)=>(
+        <img key={i} src={src} alt={alt||""}
+          onError={(e)=>{e.currentTarget.style.display="none"}}
+          style={{position:"absolute",top:0,left:0,width:"100%",height:"100%",objectFit:"cover",opacity:i===idx?1:0,transition:"opacity .7s ease",display:"block"}}/>
+      ))}
+      {imgs.length>1&&(
+        <div style={{position:"absolute",bottom:8,left:0,right:0,display:"flex",justifyContent:"center",gap:5,zIndex:2}}>
+          {imgs.map((_,i)=>(
+            <div key={i} onClick={()=>setIdx(i)} style={{
+              width:i===idx?14:5,height:5,borderRadius:3,
+              background:i===idx?"#fff":"rgba(255,255,255,.65)",
+              transition:"all .3s",cursor:"pointer",
+              boxShadow:"0 1px 3px rgba(0,0,0,.5)",
+            }}/>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -773,8 +816,30 @@ function TouristView({partners,bookings,setBookings,go,toast}){
   const [f,setF]=useState({name:"",email:"",phone:"",date:"",time:"",guests:2});
   const [loading,setLoading]=useState(false);
   const [blocks,setBlocks]=useState([]);
+  // controla o auto-skip da tela de código (só roda uma vez por sessão, pra
+  // não impedir o cliente de trocar manualmente de código depois)
+  const [autoResolved,setAutoResolved]=useState(false);
 
+  // Pré-preenche o campo de código se vier via URL (fallback para links inválidos)
   useEffect(()=>{ try{ const p=new URLSearchParams(window.location.search); const c=p.get("code"); if(c) setCode(c.toUpperCase()); }catch{} },[]);
+
+  // AUTO-SKIP: quando o cliente abre via link ?code=XXX e o código é válido,
+  // pulamos direto para o formulário de reserva (sem precisar clicar "Continuar").
+  // Se o código for inválido ou não vier na URL, cai no fluxo normal (step="code").
+  useEffect(()=>{
+    if(autoResolved) return;
+    if(partner) return;
+    if(!partners.length) return;      // ainda carregando parceiros do Supabase
+    try{
+      const p=new URLSearchParams(window.location.search);
+      const codeFromUrl=(p.get("code")||"").toUpperCase().trim();
+      if(codeFromUrl){
+        const match=partners.find(x=>x.code.toUpperCase()===codeFromUrl&&x.status==="approved");
+        if(match){ setPartner(match); setStep("form"); }
+      }
+    }catch{}
+    setAutoResolved(true);
+  },[partners,partner,autoResolved]);
 
   useEffect(()=>{
     if(!f.date){ setBlocks([]); return; }
@@ -934,16 +999,13 @@ function TouristView({partners,bookings,setBookings,go,toast}){
             Experiências Natalinas
           </h2>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:18}}>
-            {/* Card 1 — Papai Noel */}
+            {/* Card 1 — Papai Noel (carrossel de fotos) */}
             <div style={{background:C.surf,borderRadius:16,overflow:"hidden",border:"1px solid "+C.border,boxShadow:"0 4px 14px rgba(0,0,0,0.08)",display:"flex",flexDirection:"column"}}>
-              <div style={{width:"100%",aspectRatio:"1/1",overflow:"hidden",background:"linear-gradient(135deg,#8B1010,#C01E1E)"}}>
-                <img
-                  src={NATAL_IMG.papaiNoel}
-                  alt="Papai Noel e Mamãe Noel"
-                  onError={(e)=>{e.currentTarget.style.display="none"}}
-                  style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}
-                />
-              </div>
+              <MiniCarousel
+                images={NATAL_IMG.papaiNoel}
+                alt="Papai Noel e Mamãe Noel"
+                interval={3800}
+                fallbackBg={"linear-gradient(135deg,#8B1010,#C01E1E)"}/>
               <div style={{padding:"12px 12px 14px",flex:1}}>
                 <h3 style={{fontFamily:"Georgia,serif",fontSize:14,fontWeight:800,color:C.primary,margin:"0 0 6px",lineHeight:1.3}}>
                   🎅 Papai Noel e Mamãe Noel
@@ -953,16 +1015,13 @@ function TouristView({partners,bookings,setBookings,go,toast}){
                 </p>
               </div>
             </div>
-            {/* Card 2 — Espaço Kids */}
+            {/* Card 2 — Espaço Kids (carrossel de fotos, com cadência ligeiramente diferente) */}
             <div style={{background:C.surf,borderRadius:16,overflow:"hidden",border:"1px solid "+C.border,boxShadow:"0 4px 14px rgba(0,0,0,0.08)",display:"flex",flexDirection:"column"}}>
-              <div style={{width:"100%",aspectRatio:"1/1",overflow:"hidden",background:"linear-gradient(135deg,"+DEEP_GREEN+",#1A3020)"}}>
-                <img
-                  src={NATAL_IMG.espacoKids}
-                  alt="Espaço Kids e oficinas natalinas"
-                  onError={(e)=>{e.currentTarget.style.display="none"}}
-                  style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}
-                />
-              </div>
+              <MiniCarousel
+                images={NATAL_IMG.espacoKids}
+                alt="Espaço Kids e oficinas natalinas"
+                interval={4300}
+                fallbackBg={"linear-gradient(135deg,"+DEEP_GREEN+",#1A3020)"}/>
               <div style={{padding:"12px 12px 14px",flex:1}}>
                 <h3 style={{fontFamily:"Georgia,serif",fontSize:14,fontWeight:800,color:C.primary,margin:"0 0 6px",lineHeight:1.3}}>
                   🎨 Espaço Kids e oficinas
