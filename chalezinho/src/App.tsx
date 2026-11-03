@@ -12,17 +12,17 @@ const PHOTOS = [1,2,3,4,5].map(n=>`https://cdn.jsdelivr.net/gh/alicegoularts-tec
 // Para os carrosséis dos cards do bloco 3, basta acrescentar mais URLs nos arrays.
 const CDN = "https://cdn.jsdelivr.net/gh/alicegoularts-tech/chalezinho_fotos@main";
 const NATAL_IMG = {
-  fachada:    `${CDN}/natal-fachada.jpg`,
+  fachada:    `${CDN}/natal-fachada.jpeg`,
   fondue:     `${CDN}/natal-fondue.jpg`,
   papaiNoel:  [
-    `${CDN}/natal-papai-noel.jpg`,
-    `${CDN}/natal-papai-noel1.jpg`,
-    `${CDN}/natal-papai-noel2.jpg`,
+    `${CDN}/natal-papai-noel.jpeg`,
+    `${CDN}/natal-papai-noel1.jpeg`,
+    `${CDN}/natal-papai-noel2.jepg`,
   ],
   espacoKids: [
-    `${CDN}/natal-espaco-kids.jpg`,
-    `${CDN}/natal-espaco-kids1.jpg`,
-    `${CDN}/natal-espaco-kids2.jpg`,
+    `${CDN}/natal-espaco-kids.jpeg`,
+    `${CDN}/natal-espaco-kids1.jpeg`,
+    `${CDN}/natal-espaco-kids2.jpeg`,
   ],
 };
 
