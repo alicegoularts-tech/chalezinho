@@ -8,6 +8,14 @@ const APP_URL = "https://chalezinho-n7i4.vercel.app";
 const ADMIN_PW_KEY = "cz_admin_pw";
 const PHOTOS = [1,2,3,4,5].map(n=>`https://cdn.jsdelivr.net/gh/alicegoularts-tech/chalezinho_fotos@main/${String(n).padStart(2,'0')}.jpg`);
 
+// Imagens da experiência natalina (upload no repo chalezinho_fotos com estes nomes de arquivo).
+const NATAL_IMG = {
+  fachada:    "https://cdn.jsdelivr.net/gh/alicegoularts-tech/chalezinho_fotos@main/natal-fachada.jpg",
+  fondue:     "https://cdn.jsdelivr.net/gh/alicegoularts-tech/chalezinho_fotos@main/natal-fondue.jpg",
+  papaiNoel:  "https://cdn.jsdelivr.net/gh/alicegoularts-tech/chalezinho_fotos@main/natal-papai-noel.jpg",
+  espacoKids: "https://cdn.jsdelivr.net/gh/alicegoularts-tech/chalezinho_fotos@main/natal-espaco-kids.jpg",
+};
+
 // ─── BRAND ────────────────────────────────────────────────────────────────────
 const C = {
   bg:"#FFF8F8",surf:"#FFFFFF",surf2:"#FFF0F0",surf3:"#FFE4E4",
@@ -829,99 +837,251 @@ function TouristView({partners,bookings,setBookings,go,toast}){
     </div>
   );
 
-  return (
+  // ─── STEP: CODE (entrada do código do parceiro) ───────────────────────────
+  if(step==="code") return (
     <div style={{minHeight:"100vh",background:pageBg}}>
-      {/* Carrossel */}
       <Carousel/>
-
-      {/* Desconto destaque */}
       <div style={{background:"linear-gradient(135deg,"+C.primary+","+C.primaryDark+")",color:"#fff",textAlign:"center",padding:"16px 20px"}}>
         <div style={{fontSize:26,fontWeight:900,letterSpacing:0.5}}>🎉 10% de desconto na sua conta!</div>
         <div style={{fontSize:12,opacity:0.85,marginTop:4}}>Não cumulativo com outros benefícios ou promoções</div>
       </div>
-
       <div style={{display:"flex",alignItems:"center",justifyContent:"center",padding:"24px 16px"}}>
         <Card style={{width:"100%",maxWidth:380}}>
           <div style={{textAlign:"center",marginBottom:18}}>
             <Logo size={38}/>
-            <div style={{color:C.muted,fontSize:13,marginTop:10}}>
-              {step==="code"?"Digite o código do seu parceiro":"Indicado por "+(partner?.name)}
-            </div>
+            <div style={{color:C.muted,fontSize:13,marginTop:10}}>Digite o código do seu parceiro</div>
           </div>
           <Divider/>
-          {step==="code"&&(
-            <>
-              <div style={{marginBottom:12}}>
-                <div style={{color:C.muted,fontSize:11,fontWeight:700,marginBottom:4,textTransform:"uppercase",letterSpacing:0.7}}>Código de Indicação</div>
-                <input value={code} onChange={e=>setCode(e.target.value.toUpperCase())} onKeyDown={e=>e.key==="Enter"&&checkCode()} placeholder="Ex: JOAO24" style={{width:"100%",background:C.surf2,border:"2px solid "+C.border,borderRadius:12,padding:"16px 12px",color:C.primary,fontSize:24,fontWeight:900,letterSpacing:6,textAlign:"center",outline:"none",boxSizing:"border-box",fontFamily:"inherit"}}/>
-              </div>
-              <Btn onClick={checkCode} style={{width:"100%",padding:"14px",fontSize:15}}>Continuar →</Btn>
-            </>
-          )}
-          {step==="form"&&partner&&(
-            <>
-              <div style={{background:C.surf2,borderRadius:10,padding:"10px 14px",marginBottom:16,display:"flex",alignItems:"center",gap:10,border:"1.5px solid "+C.primary+"33"}}>
-                <div style={{fontSize:24}}>{PTYPES[partner.type]?.icon}</div>
-                <div><div style={{fontSize:11,color:C.muted}}>Indicado por</div><div style={{color:C.primary,fontWeight:700}}>{partner.name}</div></div>
-              </div>
-              <Input label="Seu Nome *" value={f.name} onChange={e=>setF({...f,name:e.target.value})} placeholder="Nome completo"/>
-              <Input
-                label="WhatsApp *"
-                type="tel"
-                inputMode="tel"
-                required
-                value={f.phone}
-                onChange={e=>setF({...f,phone:e.target.value})}
-                placeholder="(54) 99999-9999"/>
-              <Input label="Email (opcional)" type="email" value={f.email} onChange={e=>setF({...f,email:e.target.value})} placeholder="seu@email.com"/>
-              <Input label="Data da Visita *" type="date" value={f.date} onChange={e=>setF({...f,date:e.target.value,time:""})}/>
-              {f.date&&dayBlocked&&(
-                <div style={{background:"#FFE4E4",border:"1px solid "+C.border,borderRadius:10,padding:"10px 12px",color:C.red,fontSize:13,fontWeight:700,marginBottom:12,textAlign:"center"}}>
-                  ⛔ Data indisponível para reservas. Escolha outra data.
-                </div>
-              )}
-              {f.date&&!dayBlocked&&allSlotsBlocked&&(
-                <div style={{background:"#FFE4E4",border:"1px solid "+C.border,borderRadius:10,padding:"10px 12px",color:C.red,fontSize:13,fontWeight:700,marginBottom:12,textAlign:"center"}}>
-                  ⛔ Todos os horários estão indisponíveis nesta data.
-                </div>
-              )}
-              {f.date&&!dayBlocked&&!allSlotsBlocked&&(
-                <div style={{marginBottom:12}}>
-                  <div style={{color:C.muted,fontSize:11,fontWeight:700,marginBottom:4,textTransform:"uppercase",letterSpacing:0.7}}>Horário *</div>
-                  <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
-                    {TIME_SLOTS.map(t=>{
-                      const blocked=blockedTimes.has(t);
-                      const sel=f.time===t;
-                      return (
-                        <button key={t} disabled={blocked} onClick={()=>setF({...f,time:t})}
-                          title={blocked?"Horário indisponível":""}
-                          style={{
-                            border:sel?"none":"1.5px solid "+C.border,
-                            cursor:blocked?"not-allowed":"pointer",
-                            padding:"8px 12px",borderRadius:9,fontWeight:700,fontSize:13,fontFamily:"inherit",
-                            background:sel?"linear-gradient(135deg,"+C.primary+","+C.primaryDark+")":(blocked?"#F5F5F5":C.surf),
-                            color:sel?"#fff":(blocked?C.soft:C.muted),
-                            opacity:blocked?0.5:1,
-                            textDecoration:blocked?"line-through":"none"
-                          }}>{t}</button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-              <div style={{marginBottom:12}}>
-                <div style={{color:C.muted,fontSize:11,fontWeight:700,marginBottom:4,textTransform:"uppercase",letterSpacing:0.7}}>Número de Pessoas</div>
-                <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
-                  {[1,2,3,4,5,6,7,8].map(n=>(
-                    <button key={n} onClick={()=>setF({...f,guests:n})} style={{border:f.guests===n?"none":"1.5px solid "+C.border,cursor:"pointer",width:42,height:42,borderRadius:9,fontWeight:700,fontSize:15,fontFamily:"inherit",background:f.guests===n?"linear-gradient(135deg,"+C.primary+","+C.primaryDark+")":C.surf,color:f.guests===n?"#fff":C.muted}}>{n}</button>
-                  ))}
-                </div>
-              </div>
-              <Btn onClick={book} variant="success" style={{width:"100%",padding:"14px",fontSize:15,marginTop:4}} disabled={loading}>{loading?"Enviando...":"✅ Confirmar Reserva"}</Btn>
-              <Btn onClick={()=>setStep("code")} variant="ghost" style={{width:"100%",marginTop:8}}>← Trocar Código</Btn>
-            </>
-          )}
+          <div style={{marginBottom:12}}>
+            <div style={{color:C.muted,fontSize:11,fontWeight:700,marginBottom:4,textTransform:"uppercase",letterSpacing:0.7}}>Código de Indicação</div>
+            <input value={code} onChange={e=>setCode(e.target.value.toUpperCase())} onKeyDown={e=>e.key==="Enter"&&checkCode()} placeholder="Ex: JOAO24" style={{width:"100%",background:C.surf2,border:"2px solid "+C.border,borderRadius:12,padding:"16px 12px",color:C.primary,fontSize:24,fontWeight:900,letterSpacing:6,textAlign:"center",outline:"none",boxSizing:"border-box",fontFamily:"inherit"}}/>
+          </div>
+          <Btn onClick={checkCode} style={{width:"100%",padding:"14px",fontSize:15}}>Continuar →</Btn>
+          <Btn onClick={()=>go("landing")} variant="ghost" style={{width:"100%",marginTop:8}}>← Voltar</Btn>
         </Card>
+      </div>
+    </div>
+  );
+
+  // ─── STEP: FORM (nova página rica com apresentação da experiência) ──────
+  const CREAM_GOLD = "#F5D77A";
+  const DEEP_GREEN = "#2E5033";
+  return (
+    <div style={{minHeight:"100vh",background:pageBg}}>
+      <div style={{maxWidth:480,margin:"0 auto",background:C.bg}}>
+
+        {/* ═══════ BLOCO 1 — ABERTURA (fachada natalina) ═══════ */}
+        <div style={{position:"relative",width:"100%",height:460,overflow:"hidden"}}>
+          <img
+            src={NATAL_IMG.fachada}
+            alt="Fachada do Chalezinho decorada para o Natal"
+            onError={(e)=>{e.currentTarget.style.display="none"}}
+            style={{position:"absolute",top:0,left:0,width:"100%",height:"100%",objectFit:"cover"}}
+          />
+          {/* Gradiente escuro para legibilidade */}
+          <div style={{position:"absolute",inset:0,background:"linear-gradient(180deg,rgba(26,10,10,0.60) 0%,rgba(26,10,10,0.20) 35%,rgba(26,10,10,0.88) 100%)"}}/>
+          {/* Fallback: se a imagem não carregar, mostra gradiente natalino */}
+          <div style={{position:"absolute",inset:0,background:"radial-gradient(ellipse at top,#5a1515 0%,#2a0808 70%)",zIndex:-1}}/>
+
+          {/* Botão Voltar */}
+          <button onClick={()=>setStep("code")} style={{position:"absolute",top:14,left:14,background:"rgba(0,0,0,0.4)",color:"#fff",border:"none",padding:"8px 14px",borderRadius:999,fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"inherit",backdropFilter:"blur(6px)",WebkitBackdropFilter:"blur(6px)"}}>← Voltar</button>
+
+          {/* Badge do parceiro */}
+          <div style={{position:"absolute",top:14,right:14,background:"rgba(255,255,255,0.95)",color:C.primary,padding:"7px 14px",borderRadius:999,fontSize:12,fontWeight:800,boxShadow:"0 2px 10px rgba(0,0,0,0.3)",maxWidth:220,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>
+            🤝 {partner.name}
+          </div>
+
+          {/* Texto principal */}
+          <div style={{position:"absolute",bottom:0,left:0,right:0,padding:"28px 24px 32px",color:"#fff"}}>
+            <div style={{fontSize:11,fontWeight:800,color:CREAM_GOLD,letterSpacing:3,textTransform:"uppercase",marginBottom:12,textShadow:"0 2px 6px rgba(0,0,0,0.6)"}}>✦ Chalezinho Gramado ✦</div>
+            <h1 style={{fontFamily:"Georgia,'Times New Roman',serif",fontSize:24,fontWeight:800,lineHeight:1.3,margin:"0 0 12px",textShadow:"0 2px 10px rgba(0,0,0,0.7)"}}>
+              O Natal em Gramado merece uma experiência à altura das suas melhores memórias.
+            </h1>
+            <p style={{fontSize:14,lineHeight:1.5,opacity:0.95,margin:0,fontStyle:"italic",textShadow:"0 1px 6px rgba(0,0,0,0.6)"}}>
+              Tradição, sabores especiais e a magia do Natal reunidos em um só lugar.
+            </p>
+          </div>
+        </div>
+
+        {/* ═══════ BLOCO 2 — EXPERIÊNCIA GASTRONÔMICA ═══════ */}
+        <section style={{padding:"36px 20px 24px",background:pageBg}}>
+          <div style={{width:"100%",aspectRatio:"4/5",maxHeight:460,overflow:"hidden",borderRadius:18,marginBottom:22,boxShadow:"0 10px 28px rgba(192,30,30,0.15)",background:C.surf2}}>
+            <img
+              src={NATAL_IMG.fondue}
+              alt="Fondue à mesa com taças de vinho do Chalezinho"
+              onError={(e)=>{e.currentTarget.style.display="none"}}
+              style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}
+            />
+          </div>
+          <h2 style={{fontFamily:"Georgia,'Times New Roman',serif",fontSize:26,fontWeight:800,color:C.primary,margin:"0 0 12px",lineHeight:1.25,textAlign:"center"}}>
+            Muito mais do que um jantar.
+          </h2>
+          <p style={{fontSize:15,lineHeight:1.75,color:C.text,margin:0,textAlign:"center",padding:"0 8px"}}>
+            O aconchego de um chalé, a tradição da fondue e os pequenos detalhes que transformam uma noite em uma lembrança especial.
+          </p>
+        </section>
+
+        {/* Divisor ornamental */}
+        <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:14,padding:"8px 20px 20px"}}>
+          <div style={{flex:1,height:1,background:"linear-gradient(90deg,transparent,"+C.border+")"}}/>
+          <div style={{fontSize:16,color:C.gold}}>❄ ✦ ❄</div>
+          <div style={{flex:1,height:1,background:"linear-gradient(90deg,"+C.border+",transparent)"}}/>
+        </div>
+
+        {/* ═══════ BLOCO 3 — EXPERIÊNCIAS NATALINAS ═══════ */}
+        <section style={{padding:"8px 20px 28px",background:pageBg}}>
+          <h2 style={{fontFamily:"Georgia,'Times New Roman',serif",fontSize:22,fontWeight:800,color:C.primary,margin:"0 0 20px",textAlign:"center",lineHeight:1.3}}>
+            Experiências Natalinas
+          </h2>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:18}}>
+            {/* Card 1 — Papai Noel */}
+            <div style={{background:C.surf,borderRadius:16,overflow:"hidden",border:"1px solid "+C.border,boxShadow:"0 4px 14px rgba(0,0,0,0.08)",display:"flex",flexDirection:"column"}}>
+              <div style={{width:"100%",aspectRatio:"1/1",overflow:"hidden",background:"linear-gradient(135deg,#8B1010,#C01E1E)"}}>
+                <img
+                  src={NATAL_IMG.papaiNoel}
+                  alt="Papai Noel e Mamãe Noel"
+                  onError={(e)=>{e.currentTarget.style.display="none"}}
+                  style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}
+                />
+              </div>
+              <div style={{padding:"12px 12px 14px",flex:1}}>
+                <h3 style={{fontFamily:"Georgia,serif",fontSize:14,fontWeight:800,color:C.primary,margin:"0 0 6px",lineHeight:1.3}}>
+                  🎅 Papai Noel e Mamãe Noel
+                </h3>
+                <p style={{fontSize:12,lineHeight:1.5,color:C.muted,margin:0}}>
+                  Encontros especiais que tornam a magia do Natal ainda mais presente.
+                </p>
+              </div>
+            </div>
+            {/* Card 2 — Espaço Kids */}
+            <div style={{background:C.surf,borderRadius:16,overflow:"hidden",border:"1px solid "+C.border,boxShadow:"0 4px 14px rgba(0,0,0,0.08)",display:"flex",flexDirection:"column"}}>
+              <div style={{width:"100%",aspectRatio:"1/1",overflow:"hidden",background:"linear-gradient(135deg,"+DEEP_GREEN+",#1A3020)"}}>
+                <img
+                  src={NATAL_IMG.espacoKids}
+                  alt="Espaço Kids e oficinas natalinas"
+                  onError={(e)=>{e.currentTarget.style.display="none"}}
+                  style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}
+                />
+              </div>
+              <div style={{padding:"12px 12px 14px",flex:1}}>
+                <h3 style={{fontFamily:"Georgia,serif",fontSize:14,fontWeight:800,color:C.primary,margin:"0 0 6px",lineHeight:1.3}}>
+                  🎨 Espaço Kids e oficinas
+                </h3>
+                <p style={{fontSize:12,lineHeight:1.5,color:C.muted,margin:0}}>
+                  Atividades criativas, enfeites de Natal, decoração de biscoitos e cartinhas para o Papai Noel.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div style={{background:C.surf2,border:"1px dashed "+C.border,borderRadius:12,padding:"12px 14px",textAlign:"center"}}>
+            <p style={{fontSize:12,color:C.muted,fontStyle:"italic",lineHeight:1.5,margin:0}}>
+              📅 Visitas do Papai Noel e Mamãe Noel e oficinas Kids:<br/>
+              <span style={{color:C.primary,fontWeight:700,fontStyle:"normal"}}>consulte a programação de datas e horários.</span>
+            </p>
+          </div>
+        </section>
+
+        {/* ═══════ BLOCO 4 — BENEFÍCIO EXCLUSIVO ═══════ */}
+        <section style={{padding:"32px 20px",background:"linear-gradient(135deg,"+C.primaryDark+" 0%,"+C.primary+" 50%,"+C.primaryDark+" 100%)",color:"#fff",textAlign:"center",position:"relative",overflow:"hidden"}}>
+          {/* Textura decorativa */}
+          <div style={{position:"absolute",top:-20,left:-20,fontSize:60,opacity:0.08}}>✦</div>
+          <div style={{position:"absolute",bottom:-20,right:-20,fontSize:60,opacity:0.08}}>✦</div>
+
+          <h2 style={{fontFamily:"Georgia,'Times New Roman',serif",fontSize:22,fontWeight:800,color:"#fff",margin:"0 0 22px",lineHeight:1.35,position:"relative"}}>
+            Uma experiência especial.<br/>
+            <span style={{color:CREAM_GOLD}}>Um benefício exclusivo para você.</span>
+          </h2>
+
+          <div style={{background:"linear-gradient(135deg,#FFF8E7 0%,#F0D58A 50%,#FFF8E7 100%)",borderRadius:18,padding:"24px 18px",color:C.primaryDark,boxShadow:"0 10px 32px rgba(0,0,0,0.35)",border:"2px solid "+CREAM_GOLD,position:"relative"}}>
+            <div style={{fontFamily:"Georgia,'Times New Roman',serif",fontSize:44,fontWeight:900,color:C.primaryDark,lineHeight:1,letterSpacing:-1}}>10% OFF</div>
+            <div style={{fontSize:13,fontWeight:700,color:C.primaryDark,marginTop:6,marginBottom:16,letterSpacing:0.3}}>no total da conta</div>
+            <div style={{height:1,background:C.primaryDark+"33",margin:"0 auto 16px",width:"50%"}}/>
+            <div style={{fontSize:16,fontWeight:800,color:C.primaryDark,display:"flex",alignItems:"center",justifyContent:"center",gap:8,lineHeight:1.3,flexWrap:"wrap"}}>
+              <span style={{fontSize:20}}>🎟️</span>
+              <span>+ Isenção da taxa de reserva</span>
+            </div>
+          </div>
+
+          <p style={{fontSize:12,marginTop:20,marginBottom:4,opacity:0.95,lineHeight:1.5,position:"relative"}}>
+            Benefícios exclusivos para reservas realizadas pelo canal do hotel parceiro.
+          </p>
+          <p style={{fontSize:11,marginTop:4,opacity:0.75,fontStyle:"italic",position:"relative"}}>
+            Não cumulativo com outras promoções ou benefícios.
+          </p>
+        </section>
+
+        {/* ═══════ BLOCO 5 — FORMULÁRIO ═══════ */}
+        <section style={{padding:"36px 20px 44px",background:pageBg}}>
+          <h2 style={{fontFamily:"Georgia,'Times New Roman',serif",fontSize:26,fontWeight:800,color:C.primary,margin:"0 0 10px",textAlign:"center",lineHeight:1.3}}>
+            Sua experiência começa aqui.
+          </h2>
+          <p style={{fontSize:14,lineHeight:1.6,color:C.muted,textAlign:"center",margin:"0 0 24px",fontStyle:"italic",padding:"0 12px"}}>
+            Escolha a data e venha viver momentos especiais no Chalezinho.
+          </p>
+
+          <Card>
+            <div style={{background:C.surf2,borderRadius:10,padding:"10px 14px",marginBottom:16,display:"flex",alignItems:"center",gap:10,border:"1.5px solid "+C.primary+"33"}}>
+              <div style={{fontSize:24}}>{PTYPES[partner.type]?.icon}</div>
+              <div><div style={{fontSize:11,color:C.muted}}>Indicado por</div><div style={{color:C.primary,fontWeight:700}}>{partner.name}</div></div>
+            </div>
+            <Input label="Seu Nome *" value={f.name} onChange={e=>setF({...f,name:e.target.value})} placeholder="Nome completo"/>
+            <Input
+              label="WhatsApp *"
+              type="tel"
+              inputMode="tel"
+              required
+              value={f.phone}
+              onChange={e=>setF({...f,phone:e.target.value})}
+              placeholder="(54) 99999-9999"/>
+            <Input label="Email (opcional)" type="email" value={f.email} onChange={e=>setF({...f,email:e.target.value})} placeholder="seu@email.com"/>
+            <Input label="Data da Visita *" type="date" value={f.date} onChange={e=>setF({...f,date:e.target.value,time:""})}/>
+            {f.date&&dayBlocked&&(
+              <div style={{background:"#FFE4E4",border:"1px solid "+C.border,borderRadius:10,padding:"10px 12px",color:C.red,fontSize:13,fontWeight:700,marginBottom:12,textAlign:"center"}}>
+                ⛔ Data indisponível para reservas. Escolha outra data.
+              </div>
+            )}
+            {f.date&&!dayBlocked&&allSlotsBlocked&&(
+              <div style={{background:"#FFE4E4",border:"1px solid "+C.border,borderRadius:10,padding:"10px 12px",color:C.red,fontSize:13,fontWeight:700,marginBottom:12,textAlign:"center"}}>
+                ⛔ Todos os horários estão indisponíveis nesta data.
+              </div>
+            )}
+            {f.date&&!dayBlocked&&!allSlotsBlocked&&(
+              <div style={{marginBottom:12}}>
+                <div style={{color:C.muted,fontSize:11,fontWeight:700,marginBottom:4,textTransform:"uppercase",letterSpacing:0.7}}>Horário *</div>
+                <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+                  {TIME_SLOTS.map(t=>{
+                    const blocked=blockedTimes.has(t);
+                    const sel=f.time===t;
+                    return (
+                      <button key={t} disabled={blocked} onClick={()=>setF({...f,time:t})}
+                        title={blocked?"Horário indisponível":""}
+                        style={{
+                          border:sel?"none":"1.5px solid "+C.border,
+                          cursor:blocked?"not-allowed":"pointer",
+                          padding:"8px 12px",borderRadius:9,fontWeight:700,fontSize:13,fontFamily:"inherit",
+                          background:sel?"linear-gradient(135deg,"+C.primary+","+C.primaryDark+")":(blocked?"#F5F5F5":C.surf),
+                          color:sel?"#fff":(blocked?C.soft:C.muted),
+                          opacity:blocked?0.5:1,
+                          textDecoration:blocked?"line-through":"none"
+                        }}>{t}</button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            <div style={{marginBottom:12}}>
+              <div style={{color:C.muted,fontSize:11,fontWeight:700,marginBottom:4,textTransform:"uppercase",letterSpacing:0.7}}>Número de Pessoas</div>
+              <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+                {[1,2,3,4,5,6,7,8].map(n=>(
+                  <button key={n} onClick={()=>setF({...f,guests:n})} style={{border:f.guests===n?"none":"1.5px solid "+C.border,cursor:"pointer",width:42,height:42,borderRadius:9,fontWeight:700,fontSize:15,fontFamily:"inherit",background:f.guests===n?"linear-gradient(135deg,"+C.primary+","+C.primaryDark+")":C.surf,color:f.guests===n?"#fff":C.muted}}>{n}</button>
+                ))}
+              </div>
+            </div>
+            <Btn onClick={book} variant="success" style={{width:"100%",padding:"14px",fontSize:15,marginTop:4}} disabled={loading}>{loading?"Enviando...":"✅ Confirmar Reserva"}</Btn>
+            <Btn onClick={()=>setStep("code")} variant="ghost" style={{width:"100%",marginTop:8}}>← Trocar Código</Btn>
+          </Card>
+        </section>
+
       </div>
     </div>
   );
