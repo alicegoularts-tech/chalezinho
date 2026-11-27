@@ -13,7 +13,7 @@ const PHOTOS = [1,2,3,4,5].map(n=>`https://cdn.jsdelivr.net/gh/alicegoularts-tec
 const CDN = "https://cdn.jsdelivr.net/gh/alicegoularts-tech/chalezinho_fotos@main";
 const NATAL_IMG = {
   fachada:    `${CDN}/natal-fachada.jpeg`,
-  fondue:     `${CDN}/natal-fondue.jpg`,
+  fondue:     `${CDN}/natal-fondue.jpg`,         // único .jpg (sem "e")
   papaiNoel:  [
     `${CDN}/natal-papai-noel.jpeg`,
     `${CDN}/natal-papai-noel1.jpeg`,
@@ -1228,7 +1228,14 @@ function AdminView({partners,setPartners,checkins,setCheckins,bookings,setBookin
   const [rejectId,setRejectId]=useState(null);const [rejectReason,setRejectReason]=useState("");
   const [search,setSearch]=useState("");
 
-  const pending=bookings.filter(b=>b.status==="pending");
+  // Pendentes ordenados pela data da reserva (mais antiga primeiro, com horário como critério de desempate)
+  const pending=bookings
+    .filter(b=>b.status==="pending")
+    .sort((a,b)=>{
+      const dCmp=(a.date||"").localeCompare(b.date||"");
+      if(dCmp!==0) return dCmp;
+      return (a.time||"").localeCompare(b.time||"");
+    });
   const pendingPartners=partners.filter(p=>p.status==="pending");
   const approvedPartners=partners.filter(p=>p.status==="approved");
   const q=search.trim().toLowerCase();
@@ -1371,6 +1378,108 @@ function AdminView({partners,setPartners,checkins,setCheckins,bookings,setBookin
     saveAdminPw(cpw.novo); setCpw({cur:"",novo:"",conf:""}); setShowCpw(false); toast("✅ Senha alterada!");
   };
 
+  // Exporta um PDF com um QR code por página para cada parceiro aprovado.
+  // Abre uma janela nova com layout de impressão e aciona o diálogo "Salvar como PDF".
+  const exportQRCodesPdf = () => {
+    if(approvedPartners.length===0) return toast("Nenhum parceiro aprovado para exportar","err");
+    const esc = s => String(s||"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    const pages = approvedPartners.map(p=>{
+      const type=PTYPES[p.type]||{icon:"🤝",label:"Parceiro"};
+      const link=`${APP_URL}?code=${encodeURIComponent(p.code)}`;
+      const qrSrc=`https://api.qrserver.com/v1/create-qr-code/?size=500x500&data=${encodeURIComponent(link)}&bgcolor=ffffff&color=8B1010&margin=4&format=png`;
+      return `
+        <div class="page">
+          <div class="brand">✦ CHALEZINHO GRAMADO ✦</div>
+          <div class="title">Programa de Parceiros</div>
+          <div class="partner-name">${esc(p.name)}</div>
+          <div class="partner-type">${esc(type.icon)} ${esc(type.label)}</div>
+          <div class="qr-wrapper">
+            <img class="qr" src="${qrSrc}" alt="QR Code"/>
+          </div>
+          <div class="code-label">Código de Indicação</div>
+          <div class="code-box">${esc(p.code)}</div>
+          <div class="instructions">
+            Aponte a câmera do celular para o QR Code e faça sua reserva com os benefícios exclusivos do Programa de Parceiros.
+          </div>
+          <div class="footer">Era uma vez um Chalezinho · Gramado/RS</div>
+        </div>
+      `;
+    }).join("");
+
+    const html = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<title>QR Codes dos Parceiros - Chalezinho</title>
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Georgia, 'Times New Roman', serif; color: #1A0505; background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page {
+    width: 210mm; height: 297mm;
+    padding: 20mm 15mm;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+    page-break-after: always; break-after: page;
+    text-align: center; position: relative;
+  }
+  .page:last-child { page-break-after: auto; break-after: auto; }
+  .brand { font-size: 13px; letter-spacing: 4px; color: #8B4444; font-weight: bold; margin-top: 10mm; }
+  .title { font-family: Georgia, serif; font-size: 34px; color: #C01E1E; font-weight: bold; margin-top: 8px; letter-spacing: -0.5px; }
+  .partner-name { font-size: 28px; color: #1A0505; font-weight: bold; margin-top: 18mm; }
+  .partner-type { font-size: 15px; color: #8B4444; margin-top: 6px; }
+  .qr-wrapper {
+    margin-top: 12mm;
+    padding: 14px;
+    background: #fff;
+    border: 3px solid #F0C0C0;
+    border-radius: 18px;
+    box-shadow: 0 6px 20px rgba(192,30,30,0.1);
+  }
+  .qr { display: block; width: 95mm; height: 95mm; }
+  .code-label { font-size: 11px; color: #8B4444; margin-top: 10mm; letter-spacing: 2px; text-transform: uppercase; font-weight: bold; }
+  .code-box {
+    margin-top: 6px; display: inline-block;
+    padding: 12px 36px;
+    border: 2px dashed #C01E1E; border-radius: 14px;
+    font-family: 'Courier New', monospace; font-size: 30px; font-weight: bold;
+    color: #C01E1E; letter-spacing: 6px;
+  }
+  .instructions {
+    font-size: 13px; color: #555; margin-top: 10mm;
+    max-width: 130mm; line-height: 1.6; font-style: italic;
+  }
+  .footer {
+    position: absolute; bottom: 12mm; left: 0; right: 0;
+    font-size: 11px; color: #8B4444; letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+  ${pages}
+  <script>
+    // Espera TODAS as imagens dos QR codes carregarem antes de abrir a caixa de impressão
+    window.addEventListener('load', function(){
+      var imgs = document.querySelectorAll('img');
+      if (imgs.length === 0) { setTimeout(function(){window.print();}, 200); return; }
+      var loaded = 0;
+      function done(){ loaded++; if (loaded >= imgs.length) setTimeout(function(){window.print();}, 300); }
+      imgs.forEach(function(img){
+        if (img.complete && img.naturalWidth > 0) done();
+        else { img.addEventListener('load', done); img.addEventListener('error', done); }
+      });
+    });
+  </script>
+</body>
+</html>`;
+
+    const win = window.open("", "_blank");
+    if(!win) return toast("Pop-up bloqueado. Permita pop-ups neste site e tente novamente.","err");
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+    toast(`📄 Gerando PDF de ${approvedPartners.length} parceiro(s)…`);
+  };
+
   if(!authed) return (
     <div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",padding:24,background:pageBg}}>
       <Card style={{maxWidth:340,width:"100%"}}>
@@ -1498,6 +1607,16 @@ function AdminView({partners,setPartners,checkins,setCheckins,bookings,setBookin
 
         {tab==="parceiros"&&(
           <div style={{display:"flex",flexDirection:"column",gap:8}}>
+            {approvedPartners.length>0&&(
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,marginBottom:4,flexWrap:"wrap"}}>
+                <div style={{fontSize:13,color:C.muted}}>
+                  <b style={{color:C.text}}>{approvedPartners.length}</b> parceiro(s) aprovado(s)
+                </div>
+                <Btn onClick={exportQRCodesPdf} style={{padding:"9px 16px",fontSize:13}}>
+                  📄 Baixar PDF com todos os QR codes
+                </Btn>
+              </div>
+            )}
             {approvedPartners.map(p=>{
               const lv=getPartnerLevel(p.id); const pts=getPartnerPts(p.id);
               return (
